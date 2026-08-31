@@ -10,6 +10,7 @@
     --line:#333c49; --txt:#e8ecf2; --dim:#8b95a5;
     --jingu:#7c5cff; --taima:#22c07a;
     --tank:#4da3ff; --heal:#ffd15c; --dps:#ff6b6b;
+    --cap:#ffd15c; --spk:#5ad1ff;
   }
   *{box-sizing:border-box;margin:0;padding:0}
   body{
@@ -55,11 +56,13 @@
     animation:pop .3s ease both;
   }
   li.cap{border-color:#ffd15c66;background:linear-gradient(90deg,#ffd15c14,var(--card2))}
+  li.spk{border-color:#5ad1ff66;background:linear-gradient(90deg,#5ad1ff14,var(--card2))}
   @keyframes pop{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
   .ico{font-size:19px;width:24px;text-align:center}
   .name{font-weight:700;font-size:15px}
   .job{font-size:12px;color:var(--dim);margin-top:2px}
-  .crown{margin-left:auto;font-size:12px;color:#ffd15c;font-weight:700;white-space:nowrap}
+  .duty{margin-left:auto;font-size:12px;font-weight:700;white-space:nowrap}
+  .duty.cap{color:var(--cap)} .duty.spk{color:var(--spk)}
   .tag{font-size:10px;padding:2px 7px;border-radius:20px;margin-left:6px;vertical-align:middle}
   .t-tank{background:#4da3ff22;color:var(--tank)}
   .t-heal{background:#ffd15c22;color:var(--heal)}
@@ -80,7 +83,8 @@
     <h1><span class="a">神宮</span> &#9876; <span class="b">大麻</span> 分隊器</h1>
     <p class="sub">
       坦克（冰霜術士 / 戰士）必分兩隊　·　輔助（治癒師 / 吟遊詩人）必分兩隊<br>
-      輸出四人隨機各兩名　·　每隊隨機一位隊長負責拉人
+      輸出四人隨機各兩名　·　每隊隨機一位隊長負責拉人<br>
+      每隊再抽一位發言人，負責和另一隊溝通同時進副本的時間
     </p>
   </header>
 
@@ -152,6 +156,12 @@ function newSeed(){
   return [...buf].map(n => cs[n % cs.length]).join('');
 }
 
+// 依職位排序：隊長 → 發言人 → 其餘（其餘維持原本坦/輔/輸出順序）
+function order(team, d){
+  const rank = m => m.name === d.cap ? 0 : m.name === d.spk ? 1 : 2;
+  return team.slice().sort((a, b) => rank(a) - rank(b));
+}
+
 function draw(seedStr){
   const rng = makeRng(seedStr);
   const pick = r => MEMBERS.filter(m => m.role === r);
@@ -164,34 +174,46 @@ function draw(seedStr){
   const t1 = [tanks[0], heals[0], dps[0], dps[1]];
   const t2 = [tanks[1], heals[1], dps[2], dps[3]];
 
-  // 各隊隨機一名隊長
+  // 各隊隨機一名隊長，再從剩下三人隨機一名發言人
+  const duty = team => {
+    const cap = team[Math.floor(rng() * team.length)];
+    const rest = team.filter(m => m !== cap);
+    const spk = rest[Math.floor(rng() * rest.length)];
+    return { cap: cap.name, spk: spk.name };
+  };
+  const d1 = duty(t1), d2 = duty(t2);
+
   return {
-    t1, t2,
-    cap1: t1[Math.floor(rng() * t1.length)].name,
-    cap2: t2[Math.floor(rng() * t2.length)].name,
+    t1: order(t1, d1), t2: order(t2, d2),
+    cap1: d1.cap, spk1: d1.spk,
+    cap2: d2.cap, spk2: d2.spk,
   };
 }
 
-function render(list, cap, ulId, capId){
-  document.getElementById(capId).textContent = '隊長 ' + cap;
-  document.getElementById(ulId).innerHTML = list.map((m, i) => `
-    <li class="${m.name === cap ? 'cap' : ''}" style="animation-delay:${i * 60}ms">
+function render(list, cap, spk, ulId, capId){
+  document.getElementById(capId).textContent = `隊長 ${cap}　·　發言人 ${spk}`;
+  document.getElementById(ulId).innerHTML = list.map((m, i) => {
+    const duty = m.name === cap ? 'cap' : m.name === spk ? 'spk' : '';
+    const label = duty === 'cap' ? '👑 隊長' : duty === 'spk' ? '📣 發言人' : '';
+    return `
+    <li class="${duty}" style="animation-delay:${i * 60}ms">
       <span class="ico">${m.ico}</span>
       <span>
         <span class="name">${m.name}</span>
         <span class="tag t-${m.role}">${ROLE_LABEL[m.role]}</span>
         <div class="job">${m.job}</div>
       </span>
-      ${m.name === cap ? '<span class="crown">👑 隊長</span>' : ''}
-    </li>`).join('');
+      ${duty ? `<span class="duty ${duty}">${label}</span>` : ''}
+    </li>`;
+  }).join('');
 }
 
 function apply(seedStr){
   const s = (seedStr || '').trim().toUpperCase() || newSeed();
   document.getElementById('seed').value = s;
   const r = draw(s);
-  render(r.t1, r.cap1, 'team1', 'c1');
-  render(r.t2, r.cap2, 'team2', 'c2');
+  render(r.t1, r.cap1, r.spk1, 'team1', 'c1');
+  render(r.t2, r.cap2, r.spk2, 'team2', 'c2');
   const u = new URL(location.href);
   u.searchParams.set('seed', s);
   history.replaceState(null, '', u);

@@ -1,5 +1,7 @@
 # TeamJinguTaima 公會分隊器
 
+https://gp5566.github.io/TeamJinguTaima
+
 把公會 8 人依職業隨機分成 **神宮小隊** 與 **大麻小隊**，並各抽一名隊長負責拉人、一名發言人負責跨隊溝通。
 
 ## 分隊規則
